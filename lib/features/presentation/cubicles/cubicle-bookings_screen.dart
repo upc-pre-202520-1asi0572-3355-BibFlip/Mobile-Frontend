@@ -66,8 +66,13 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
       if (!mounted) return;
 
+      // Filtrar: ocultar reservas vencidas hace más de 6 horas
+      final filteredBookings = bookings.where((booking) {
+        return !_shouldHideBooking(booking['bookingDate'], booking['bookingSlots']);
+      }).toList();
+
       // Ordenar: activas primero, luego vencidas, ambas por endTime descendente
-      bookings.sort((a, b) {
+      filteredBookings.sort((a, b) {
         final isAExpired = _isBookingExpired(a['bookingDate'], a['bookingSlots']);
         final isBExpired = _isBookingExpired(b['bookingDate'], b['bookingSlots']);
 
@@ -109,7 +114,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       });
 
       setState(() {
-        _bookings = bookings;
+        _bookings = filteredBookings;
         _isLoading = false;
       });
     } catch (e) {
@@ -152,12 +157,10 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     }
 
     try {
-      // Si no hay slots, no puede estar expirada
       if (bookingSlots == null || bookingSlots.isEmpty) {
         return false;
       }
 
-      // Obtener el último slot (el que termina más tarde)
       final lastSlot = bookingSlots.last;
       final endTime = lastSlot['endTime'] as String?;
 
@@ -165,7 +168,45 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         return false;
       }
 
-      // Parsear la fecha y hora del fin de la reserva
+      final timeParts = endTime.split(':');
+      final endHour = int.parse(timeParts[0]);
+      final endMinute = int.parse(timeParts[1]);
+
+      final reservationDateTime = DateTime.parse(bookingDate);
+      final endDateTime = DateTime(
+        reservationDateTime.year,
+        reservationDateTime.month,
+        reservationDateTime.day,
+        endHour,
+        endMinute,
+      );
+
+      final now = DateTime.now();
+      return now.isAfter(endDateTime);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// Determina si una reserva debe ocultarse
+  /// Una reserva se oculta si ha pasado más de 6 horas desde que terminó
+  bool _shouldHideBooking(String? bookingDate, List<dynamic>? bookingSlots) {
+    if (bookingDate == null || bookingDate.isEmpty) {
+      return false;
+    }
+
+    try {
+      if (bookingSlots == null || bookingSlots.isEmpty) {
+        return false;
+      }
+
+      final lastSlot = bookingSlots.last;
+      final endTime = lastSlot['endTime'] as String?;
+
+      if (endTime == null || endTime.isEmpty) {
+        return false;
+      }
+
       final timeParts = endTime.split(':');
       final endHour = int.parse(timeParts[0]);
       final endMinute = int.parse(timeParts[1]);
@@ -181,18 +222,9 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
       final now = DateTime.now();
 
-      // DEBUGGEAR
-      print('=== DEBUG _isBookingExpired ===');
-      print('bookingDate string: $bookingDate');
-      print('reservationDateTime: $reservationDateTime');
-      print('endTime string: $endTime');
-      print('endDateTime: $endDateTime');
-      print('now: $now');
-      print('now.isAfter(endDateTime): ${now.isAfter(endDateTime)}');
-      print('==============================');
-
-      // Considera expirada si ya pasó la hora de fin
-      return now.isAfter(endDateTime);
+      // Ocultar si ha pasado más de 6 horas desde que terminó
+      final sixHoursAfterEnd = endDateTime.add(const Duration(hours: 6));
+      return now.isAfter(sixHoursAfterEnd);
     } catch (e) {
       return false;
     }

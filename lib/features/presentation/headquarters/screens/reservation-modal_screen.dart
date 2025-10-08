@@ -111,6 +111,7 @@ class _ReservationModalState extends State<ReservationModal> {
       if (!mounted) return;
 
       setState(() {
+        // ignore: unnecessary_type_check
         _availableSlots = slots is List ? slots : [];
         _isLoadingSlots = false;
       });
@@ -127,40 +128,6 @@ class _ReservationModalState extends State<ReservationModal> {
     }
   }
 
-  Future<void> _selectDate(BuildContext context) async {
-    if (!mounted) return;
-
-    try {
-      final DateTime? picked = await showDatePicker(
-        context: context,
-        initialDate: _selectedDate,
-        firstDate: DateTime.now(),
-        lastDate: DateTime.now().add(const Duration(days: 30)),
-        locale: const Locale('es', 'ES'),
-        builder: (BuildContext context, Widget? child) {
-          return Theme(
-            data: ThemeData.light().copyWith(
-              colorScheme: const ColorScheme.light(primary: Color(0xFF8B5A3C)),
-            ),
-            child: child ?? const SizedBox(),
-          );
-        },
-      );
-
-      if (!mounted) return;
-
-      if (picked != null && picked != _selectedDate) {
-        setState(() {
-          _selectedDate = picked;
-        });
-        await _loadAvailableSlots();
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Error al seleccionar fecha: $e');
-      }
-    }
-  }
 
   Future<void> _confirmReservation() async {
     if (_selectedSlotId == null) {
