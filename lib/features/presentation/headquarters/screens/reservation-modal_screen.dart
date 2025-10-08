@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -89,11 +90,14 @@ class _ReservationModalState extends State<ReservationModal> {
           widget.cubicleId.toString(), formattedDate);
 
       setState(() {
+        // ignore: unnecessary_type_check
         _availableSlots = slots is List ? slots : [];
         _isLoadingSlots = false;
       });
     } catch (e) {
-      print('Error al cargar horarios: $e');
+      if (kDebugMode) {
+        print('Error al cargar horarios: $e');
+      }
       setState(() {
         _errorMessage = 'Error al cargar los horarios: $e';
         _isLoadingSlots = false;
@@ -144,7 +148,9 @@ class _ReservationModalState extends State<ReservationModal> {
       final currentUser = await _authRepository.getCurrentUser();
       final clientId = currentUser?.id ?? 0;
 
-      print('Client ID: $clientId');
+      if (kDebugMode) {
+        print('Client ID: $clientId');
+      }
 
       // Verificar que tenemos un ID válido
       if (clientId == 0) {
@@ -160,7 +166,9 @@ class _ReservationModalState extends State<ReservationModal> {
         slotIds: [_selectedSlotId!],
       );
 
-      print('Booking Request: ${bookingRequest.toJson()}');
+      if (kDebugMode) {
+        print('Booking Request: ${bookingRequest.toJson()}');
+      }
 
       await _repository.createBooking(bookingRequest);
 
@@ -176,8 +184,10 @@ class _ReservationModalState extends State<ReservationModal> {
         ),
       );
     } on Exception catch (e) {
-      print('Exception: $e');
-      print('Exception Type: ${e.runtimeType}');
+      if (kDebugMode) {
+        print('Exception: $e');
+        print('Exception Type: ${e.runtimeType}');
+      }
       
       String errorMsg = e.toString();
       
@@ -409,7 +419,9 @@ class _ReservationModalState extends State<ReservationModal> {
       );
     }
 
-    print('Slots disponibles: $_availableSlots');
+    if (kDebugMode) {
+      print('Slots disponibles: $_availableSlots');
+    }
 
     return Container(
       decoration: BoxDecoration(

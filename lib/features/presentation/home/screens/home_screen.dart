@@ -14,6 +14,7 @@ import 'package:bibflip_mobile_app/features/services/booking_storage.dart';
 import 'package:bibflip_mobile_app/features/services/headquarter_storage.dart';
 import 'package:bibflip_mobile_app/features/services/secure_storage.dart';
 import 'package:intl/intl.dart';
+import '../../../presentation/cubicles/cubicle-bookings_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -318,54 +319,86 @@ class _HomeContentState extends State<_HomeContent> {
       }
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      margin: const EdgeInsets.only(bottom: 32),
-      decoration: BoxDecoration(
-        color: Colors.brown[50],
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Colors.brown[100]!,
-          width: 1,
+    return GestureDetector(
+      onTap: () {
+        // Navegar a la pantalla de mis reservas
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const MyBookingsScreen(),
+          ),
+        );
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        margin: const EdgeInsets.only(bottom: 32),
+        decoration: BoxDecoration(
+          color: Colors.brown[50],
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: Colors.brown[100]!,
+            width: 1,
+          ),
         ),
-      ),
-      child: Column(
-        children: [
-          Text(
-            'Reserva Activa',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.brown[700],
+        child: Column(
+          children: [
+            Text(
+              'Reserva Activa',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Colors.brown[700],
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Cubiculo #${booking['cubicleNumber']} • $headquarterName',
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.grey[700],
-              fontWeight: FontWeight.w500,
+            const SizedBox(height: 12),
+            Text(
+              'Cubículo #${booking['cubicleNumber']} • $headquarterName',
+              style: TextStyle(
+                fontSize: 16,
+                color: Colors.grey[700],
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _formatBookingDate(booking['bookingDate']),
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
+            const SizedBox(height: 4),
+            Text(
+              _formatBookingDate(booking['bookingDate']),
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey[600],
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Horario: ${booking['bookingSlots'].map((slot) => '${slot['startTime']} - ${slot['endTime']}').join(', ')}',
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
+            const SizedBox(height: 4),
+            Text(
+              'Horario: ${booking['bookingSlots'].map((slot) => '${slot['startTime']} - ${slot['endTime']}').join(', ')}',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey[600],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            // Agregar un texto indicativo
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.arrow_forward,
+                  size: 16,
+                  color: Colors.brown[700],
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Ver todas mis reservas',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.brown[700],
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -573,7 +606,7 @@ class _HomeContentState extends State<_HomeContent> {
     BuildContext context,
     String title,
     IconData icon,
-    dynamic headquarterId, // Cambiado a dynamic para manejar mejor el tipo
+    dynamic headquarterId,
   ) {
     return GestureDetector(
       onTap: () {
