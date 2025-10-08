@@ -45,21 +45,28 @@ class _ReservationModalState extends State<ReservationModal> {
   @override
   void initState() {
     super.initState();
+    // No hacer nada pesado aquí
+    _initializeAndLoad();
+  }
 
-    // Inicializar datos de localización
-    initializeDateFormatting('es_ES', null).then((_) {
-      final secureStorage = SecureStorage(storage: FlutterSecureStorage());
+  Future<void> _initializeAndLoad() async {
+    // Ejecutar en background para no bloquear UI
+    try {
+      await initializeDateFormatting('es_ES');
+      
+      if (!mounted) return;
+
+      final secureStorage = SecureStorage(storage: const FlutterSecureStorage());
 
       _repository = BookingRepository(
-          apiClient: ApiClient(
-            httpClient: http.Client(),
-            secureStorage: secureStorage,
-            baseUrl: 'https://bibflip-api-platform.azurewebsites.net',
-          ),
-          bookingStorage: BookingStorage(storage: FlutterSecureStorage())
+        apiClient: ApiClient(
+          httpClient: http.Client(),
+          secureStorage: secureStorage,
+          baseUrl: 'https://bibflip-api-platform.azurewebsites.net',
+        ),
+        bookingStorage: BookingStorage(storage: const FlutterSecureStorage()),
       );
 
-      // Inicializar el repositorio de autenticación
       _authRepository = AuthRepository(
         secureStorage: secureStorage,
         apiClient: ApiClient(
@@ -69,11 +76,23 @@ class _ReservationModalState extends State<ReservationModal> {
         ),
       );
 
-      _loadAvailableSlots();
-    });
+      if (!mounted) return;
+      await _loadAvailableSlots();
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error en inicialización: $e');
+      }
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Error al inicializar: $e';
+        });
+      }
+    }
   }
 
   Future<void> _loadAvailableSlots() async {
+    if (!mounted) return;
+
     setState(() {
       _isLoadingSlots = true;
       _errorMessage = null;
@@ -82,15 +101,16 @@ class _ReservationModalState extends State<ReservationModal> {
     });
 
     try {
-      // Formato de fecha YYYY-MM-DD
       String formattedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
-      // Llamar al método correcto del repositorio
       final slots = await _repository.getCubicleScheduleByIdAndDate(
-          widget.cubicleId.toString(), formattedDate);
+        widget.cubicleId.toString(),
+        formattedDate,
+      );
+
+      if (!mounted) return;
 
       setState(() {
-        // ignore: unnecessary_type_check
         _availableSlots = slots is List ? slots : [];
         _isLoadingSlots = false;
       });
@@ -98,6 +118,8 @@ class _ReservationModalState extends State<ReservationModal> {
       if (kDebugMode) {
         print('Error al cargar horarios: $e');
       }
+      if (!mounted) return;
+
       setState(() {
         _errorMessage = 'Error al cargar los horarios: $e';
         _isLoadingSlots = false;
@@ -106,27 +128,37 @@ class _ReservationModalState extends State<ReservationModal> {
   }
 
   Future<void> _selectDate(BuildContext context) async {
-    final DateTime? picked = await showDatePicker(
-      context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 30)),
-      locale: const Locale('es', 'ES'),
-      builder: (BuildContext context, Widget? child) {
-        return Theme(
-          data: ThemeData.light().copyWith(
-            colorScheme: const ColorScheme.light(primary: Color(0xFF8B5A3C)),
-          ),
-          child: child!,
-        );
-      },
-    );
+    if (!mounted) return;
 
-    if (picked != null && picked != _selectedDate) {
-      setState(() {
-        _selectedDate = picked;
-      });
-      _loadAvailableSlots();
+    try {
+      final DateTime? picked = await showDatePicker(
+        context: context,
+        initialDate: _selectedDate,
+        firstDate: DateTime.now(),
+        lastDate: DateTime.now().add(const Duration(days: 30)),
+        locale: const Locale('es', 'ES'),
+        builder: (BuildContext context, Widget? child) {
+          return Theme(
+            data: ThemeData.light().copyWith(
+              colorScheme: const ColorScheme.light(primary: Color(0xFF8B5A3C)),
+            ),
+            child: child ?? const SizedBox(),
+          );
+        },
+      );
+
+      if (!mounted) return;
+
+      if (picked != null && picked != _selectedDate) {
+        setState(() {
+          _selectedDate = picked;
+        });
+        await _loadAvailableSlots();
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error al seleccionar fecha: $e');
+      }
     }
   }
 
@@ -144,15 +176,9 @@ class _ReservationModalState extends State<ReservationModal> {
     });
 
     try {
-      // Obtener el usuario actual y su ID
       final currentUser = await _authRepository.getCurrentUser();
       final clientId = currentUser?.id ?? 0;
 
-      if (kDebugMode) {
-        print('Client ID: $clientId');
-      }
-
-      // Verificar que tenemos un ID válido
       if (clientId == 0) {
         throw Exception('No se pudo obtener el ID del usuario');
       }
@@ -160,15 +186,11 @@ class _ReservationModalState extends State<ReservationModal> {
       String formattedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
       final bookingRequest = BookingRequest(
-        clientId: clientId,  // Cambio: userId -> clientId
+        clientId: clientId,
         cubicleId: widget.cubicleId,
         bookingDate: formattedDate,
         slotIds: [_selectedSlotId!],
       );
-
-      if (kDebugMode) {
-        print('Booking Request: ${bookingRequest.toJson()}');
-      }
 
       await _repository.createBooking(bookingRequest);
 
@@ -183,19 +205,18 @@ class _ReservationModalState extends State<ReservationModal> {
           duration: Duration(seconds: 2),
         ),
       );
-    } on Exception catch (e) {
+    } catch (e) {
       if (kDebugMode) {
-        print('Exception: $e');
-        print('Exception Type: ${e.runtimeType}');
+        print('Error al confirmar: $e');
       }
-      
+
       String errorMsg = e.toString();
-      
-      // Extraer mensaje más legible
       if (errorMsg.contains('Exception:')) {
         errorMsg = errorMsg.replaceFirst('Exception: ', '');
       }
-      
+
+      if (!mounted) return;
+
       setState(() {
         _errorMessage = errorMsg;
         _isLoading = false;
@@ -250,41 +271,39 @@ class _ReservationModalState extends State<ReservationModal> {
               _buildInfoRow('Zona:', widget.zone),
               const SizedBox(height: 16),
 
-              // Selector de fecha
+              // Fecha seleccionada (solo lectura)
               const Text(
-                'Selecciona una fecha:',
+                'Fecha de reserva:',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 8),
-              InkWell(
-                onTap: () => _selectDate(context),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: const Color(0xFFE0E0E0)),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        DateFormat('EEEE d, MMMM yyyy', 'es_ES').format(_selectedDate),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.black,
-                        ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFFE0E0E0)),
+                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.grey[50],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      DateFormat('EEEE d, MMMM yyyy', 'es_ES').format(_selectedDate),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.black,
                       ),
-                      const Icon(
-                        Icons.calendar_today,
-                        size: 20,
-                        color: Color(0xFF8B5A3C),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const Icon(
+                      Icons.calendar_today,
+                      size: 20,
+                      color: Color(0xFFCCCCCC),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 16),
@@ -391,12 +410,12 @@ class _ReservationModalState extends State<ReservationModal> {
   Widget _buildSlotsSection() {
     if (_isLoadingSlots) {
       return const Center(
-          child: Padding(
-            padding: EdgeInsets.all(20.0),
-            child: CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF8B5A3C)),
-            ),
-          )
+        child: Padding(
+          padding: EdgeInsets.all(20.0),
+          child: CircularProgressIndicator(
+            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF8B5A3C)),
+          ),
+        ),
       );
     }
 
@@ -419,10 +438,6 @@ class _ReservationModalState extends State<ReservationModal> {
       );
     }
 
-    if (kDebugMode) {
-      print('Slots disponibles: $_availableSlots');
-    }
-
     return Container(
       decoration: BoxDecoration(
         border: Border.all(color: const Color(0xFFE0E0E0)),
@@ -435,11 +450,6 @@ class _ReservationModalState extends State<ReservationModal> {
         itemCount: _availableSlots.length,
         itemBuilder: (context, index) {
           final slot = _availableSlots[index];
-          
-          print('Slot $index: $slot');
-          print('Slot ID: ${slot['id']}');
-          print('Slot ID type: ${slot['id'].runtimeType}');
-          
           final slotText = "${slot['startTime']} - ${slot['endTime']}";
           final slotId = slot['id'];
           final status = slot['status'] ?? 'UNKNOWN';
@@ -450,9 +460,7 @@ class _ReservationModalState extends State<ReservationModal> {
               border: index < _availableSlots.length - 1
                   ? Border(bottom: BorderSide(color: Colors.grey.shade200))
                   : null,
-              color: isAvailable
-                  ? Colors.white
-                  : Colors.grey.shade100,
+              color: isAvailable ? Colors.white : Colors.grey.shade100,
             ),
             child: RadioListTile<String>(
               title: Row(
@@ -496,7 +504,6 @@ class _ReservationModalState extends State<ReservationModal> {
               controlAffinity: ListTileControlAffinity.leading,
               onChanged: isAvailable
                   ? (value) {
-                print('Slot seleccionado: $value con ID: $slotId');
                 setState(() {
                   _selectedSlot = value;
                   _selectedSlotId = slotId;
