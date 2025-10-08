@@ -27,7 +27,7 @@ class SearchHeadquartersScreen extends StatefulWidget {
 class _SearchHeadquartersScreenState extends State<SearchHeadquartersScreen> {
 
   List<HeadquarterResponse> _headquarters = [];
-  Map<int, List<CubicleResponse>> _headquarterTables = {};
+  final Map<int, List<CubicleResponse>> _headquarterTables = {};
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -70,7 +70,7 @@ class _SearchHeadquartersScreenState extends State<SearchHeadquartersScreen> {
       final cubicleRepository = CubicleRepository(
           apiClient: ApiClient(
             httpClient: http.Client(),
-            secureStorage: SecureStorage(storage: FlutterSecureStorage()),
+            secureStorage: SecureStorage(storage: const FlutterSecureStorage()),
             baseUrl: 'https://bibflip-api-platform.azurewebsites.net',
           ),
           cubicleStorage: CubicleStorage(storage: FlutterSecureStorage())
@@ -206,7 +206,7 @@ class _SearchHeadquartersScreenState extends State<SearchHeadquartersScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Mesas disponibles: ${_getAvailableTablesCount(headquarter)}',
+                    'Cubiculos disponibles: ${_getAvailableTablesCount(headquarter)}',
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,

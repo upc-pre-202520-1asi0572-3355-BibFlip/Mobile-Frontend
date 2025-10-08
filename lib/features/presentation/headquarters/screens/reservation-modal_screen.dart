@@ -89,11 +89,11 @@ class _ReservationModalState extends State<ReservationModal> {
           widget.cubicleId.toString(), formattedDate);
 
       setState(() {
-        // ignore: unnecessary_type_check
         _availableSlots = slots is List ? slots : [];
         _isLoadingSlots = false;
       });
     } catch (e) {
+      print('Error al cargar horarios: $e');
       setState(() {
         _errorMessage = 'Error al cargar los horarios: $e';
         _isLoadingSlots = false;
@@ -144,6 +144,8 @@ class _ReservationModalState extends State<ReservationModal> {
       final currentUser = await _authRepository.getCurrentUser();
       final clientId = currentUser?.id ?? 0;
 
+      print('Client ID: $clientId');
+
       // Verificar que tenemos un ID válido
       if (clientId == 0) {
         throw Exception('No se pudo obtener el ID del usuario');
@@ -152,11 +154,13 @@ class _ReservationModalState extends State<ReservationModal> {
       String formattedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
       final bookingRequest = BookingRequest(
-        userId: clientId,
+        clientId: clientId,  // Cambio: userId -> clientId
         cubicleId: widget.cubicleId,
         bookingDate: formattedDate,
         slotIds: [_selectedSlotId!],
       );
+
+      print('Booking Request: ${bookingRequest.toJson()}');
 
       await _repository.createBooking(bookingRequest);
 
@@ -168,11 +172,22 @@ class _ReservationModalState extends State<ReservationModal> {
         const SnackBar(
           content: Text('Reserva confirmada correctamente'),
           backgroundColor: Color(0xFF4CAF50),
+          duration: Duration(seconds: 2),
         ),
       );
-    } catch (e) {
+    } on Exception catch (e) {
+      print('Exception: $e');
+      print('Exception Type: ${e.runtimeType}');
+      
+      String errorMsg = e.toString();
+      
+      // Extraer mensaje más legible
+      if (errorMsg.contains('Exception:')) {
+        errorMsg = errorMsg.replaceFirst('Exception: ', '');
+      }
+      
       setState(() {
-        _errorMessage = 'Error al confirmar la reserva: $e';
+        _errorMessage = errorMsg;
         _isLoading = false;
       });
     }
@@ -196,7 +211,7 @@ class _ReservationModalState extends State<ReservationModal> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    'Reservar cubiculo',
+                    'Reservar cubículo',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -211,16 +226,16 @@ class _ReservationModalState extends State<ReservationModal> {
               ),
               const SizedBox(height: 16),
 
-              // Información de el cubiculo
+              // Información del cubículo
               const Text(
-                'Información de el cubiculo:',
+                'Información del cubículo:',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 8),
-              _buildInfoRow('Cubiculo:', widget.cubicleName),
+              _buildInfoRow('Cubículo:', widget.cubicleName),
               _buildInfoRow('Capacidad:', '${widget.capacity} personas'),
               _buildInfoRow('Zona:', widget.zone),
               const SizedBox(height: 16),
@@ -277,10 +292,21 @@ class _ReservationModalState extends State<ReservationModal> {
 
               if (_errorMessage != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8.0),
-                  child: Text(
-                    _errorMessage!,
-                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  padding: const EdgeInsets.only(top: 12.0),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red.shade200),
+                    ),
+                    child: Text(
+                      _errorMessage!,
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ),
               const SizedBox(height: 24),
@@ -293,6 +319,9 @@ class _ReservationModalState extends State<ReservationModal> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF8B5A3C),
                     padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                   child: _isLoading
                       ? const SizedBox(
@@ -322,7 +351,7 @@ class _ReservationModalState extends State<ReservationModal> {
 
   Widget _buildInfoRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
           Text(
@@ -334,11 +363,14 @@ class _ReservationModalState extends State<ReservationModal> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              color: Colors.black,
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 14,
+                color: Colors.black,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -365,45 +397,101 @@ class _ReservationModalState extends State<ReservationModal> {
         decoration: BoxDecoration(
           border: Border.all(color: const Color(0xFFE0E0E0)),
           borderRadius: BorderRadius.circular(8),
+          color: Colors.grey.shade50,
         ),
         child: const Text(
           'No hay horarios disponibles para esta fecha',
-          style: TextStyle(color: Color(0xFF666666)),
+          style: TextStyle(
+            color: Color(0xFF666666),
+            fontStyle: FontStyle.italic,
+          ),
         ),
       );
     }
 
+    print('Slots disponibles: $_availableSlots');
+
     return Container(
-      height: 160,
       decoration: BoxDecoration(
         border: Border.all(color: const Color(0xFFE0E0E0)),
         borderRadius: BorderRadius.circular(8),
+        color: Colors.white,
       ),
       child: ListView.builder(
         shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
         itemCount: _availableSlots.length,
         itemBuilder: (context, index) {
           final slot = _availableSlots[index];
+          
+          print('Slot $index: $slot');
+          print('Slot ID: ${slot['id']}');
+          print('Slot ID type: ${slot['id'].runtimeType}');
+          
           final slotText = "${slot['startTime']} - ${slot['endTime']}";
           final slotId = slot['id'];
-          final isAvailable = slot['status'] == 'AVAILABLE';
+          final status = slot['status'] ?? 'UNKNOWN';
+          final isAvailable = status == 'AVAILABLE';
 
-          return RadioListTile<String>(
-            title: Text(
-              slotText,
-              style: TextStyle(
-                color: isAvailable ? Colors.black : Colors.grey,
-              ),
+          return Container(
+            decoration: BoxDecoration(
+              border: index < _availableSlots.length - 1
+                  ? Border(bottom: BorderSide(color: Colors.grey.shade200))
+                  : null,
+              color: isAvailable
+                  ? Colors.white
+                  : Colors.grey.shade100,
             ),
-            value: slotText,
-            groupValue: _selectedSlot,
-            activeColor: const Color(0xFF8B5A3C),
-            onChanged: isAvailable ? (value) {
-              setState(() {
-                _selectedSlot = value;
-                _selectedSlotId = slotId;
-              });
-            } : null,
+            child: RadioListTile<String>(
+              title: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      slotText,
+                      style: TextStyle(
+                        color: isAvailable ? Colors.black : Colors.grey,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isAvailable
+                          ? Colors.green.shade100
+                          : Colors.red.shade100,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      isAvailable ? 'Disponible' : 'No disponible',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isAvailable
+                            ? Colors.green.shade700
+                            : Colors.red.shade700,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              value: slotText,
+              groupValue: _selectedSlot,
+              activeColor: const Color(0xFF8B5A3C),
+              controlAffinity: ListTileControlAffinity.leading,
+              onChanged: isAvailable
+                  ? (value) {
+                print('Slot seleccionado: $value con ID: $slotId');
+                setState(() {
+                  _selectedSlot = value;
+                  _selectedSlotId = slotId;
+                });
+              }
+                  : null,
+            ),
           );
         },
       ),

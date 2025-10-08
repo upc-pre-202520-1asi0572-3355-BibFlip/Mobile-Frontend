@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
@@ -571,6 +572,9 @@ class _DetailHeadquarterScreenState extends State<DetailHeadquarterScreen> {
                             zone: table.zone,
                           ),
                         );
+                        if (kDebugMode) {
+                          print('Table ID: ${table.id}, Cubicle Number: ${table.cubicleNumber}');
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.brown,
