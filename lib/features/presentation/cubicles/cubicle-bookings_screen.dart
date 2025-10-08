@@ -63,14 +63,49 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       }
 
       final bookings = await _bookingRepository.getBookingsByClientId(clientId);
-      
+
       if (!mounted) return;
 
-      // Ordenar bookings por fecha (más recientes primero)
+      // Ordenar: activas primero, luego vencidas, ambas por endTime descendente
       bookings.sort((a, b) {
+        final isAExpired = _isBookingExpired(a['bookingDate'], a['bookingSlots']);
+        final isBExpired = _isBookingExpired(b['bookingDate'], b['bookingSlots']);
+
+        // Si uno es activo y otro vencido, el activo va primero
+        if (isAExpired != isBExpired) {
+          return isAExpired ? 1 : -1;
+        }
+
+        // Ambos activos o ambos vencidos: ordenar por endTime descendente
+        final slotsA = a['bookingSlots'] as List<dynamic>? ?? [];
+        final slotsB = b['bookingSlots'] as List<dynamic>? ?? [];
+
+        if (slotsA.isEmpty || slotsB.isEmpty) {
+          return 0;
+        }
+
+        final endTimeA = slotsA.last['endTime'] as String?;
+        final endTimeB = slotsB.last['endTime'] as String?;
+
+        if (endTimeA == null || endTimeB == null) {
+          return 0;
+        }
+
         final dateA = DateTime.parse(a['bookingDate'] ?? '2000-01-01');
         final dateB = DateTime.parse(b['bookingDate'] ?? '2000-01-01');
-        return dateB.compareTo(dateA);
+
+        final timePartsA = endTimeA.split(':');
+        final hourA = int.parse(timePartsA[0]);
+        final minuteA = int.parse(timePartsA[1]);
+        final endDateTimeA = DateTime(dateA.year, dateA.month, dateA.day, hourA, minuteA);
+
+        final timePartsB = endTimeB.split(':');
+        final hourB = int.parse(timePartsB[0]);
+        final minuteB = int.parse(timePartsB[1]);
+        final endDateTimeB = DateTime(dateB.year, dateB.month, dateB.day, hourB, minuteB);
+
+        // Más reciente primero (descendente)
+        return endDateTimeB.compareTo(endDateTimeA);
       });
 
       setState(() {
@@ -109,6 +144,58 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     return slots
         .map((slot) => '${slot['startTime']} - ${slot['endTime']}')
         .join(', ');
+  }
+
+  bool _isBookingExpired(String? bookingDate, List<dynamic>? bookingSlots) {
+    if (bookingDate == null || bookingDate.isEmpty) {
+      return false;
+    }
+
+    try {
+      // Si no hay slots, no puede estar expirada
+      if (bookingSlots == null || bookingSlots.isEmpty) {
+        return false;
+      }
+
+      // Obtener el último slot (el que termina más tarde)
+      final lastSlot = bookingSlots.last;
+      final endTime = lastSlot['endTime'] as String?;
+
+      if (endTime == null || endTime.isEmpty) {
+        return false;
+      }
+
+      // Parsear la fecha y hora del fin de la reserva
+      final timeParts = endTime.split(':');
+      final endHour = int.parse(timeParts[0]);
+      final endMinute = int.parse(timeParts[1]);
+
+      final reservationDateTime = DateTime.parse(bookingDate);
+      final endDateTime = DateTime(
+        reservationDateTime.year,
+        reservationDateTime.month,
+        reservationDateTime.day,
+        endHour,
+        endMinute,
+      );
+
+      final now = DateTime.now();
+
+      // DEBUGGEAR
+      print('=== DEBUG _isBookingExpired ===');
+      print('bookingDate string: $bookingDate');
+      print('reservationDateTime: $reservationDateTime');
+      print('endTime string: $endTime');
+      print('endDateTime: $endDateTime');
+      print('now: $now');
+      print('now.isAfter(endDateTime): ${now.isAfter(endDateTime)}');
+      print('==============================');
+
+      // Considera expirada si ya pasó la hora de fin
+      return now.isAfter(endDateTime);
+    } catch (e) {
+      return false;
+    }
   }
 
   @override
@@ -244,99 +331,170 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     final headquarterName = booking['headquarterName'] ?? 'Sede desconocida';
     final slots = booking['bookingSlots'] as List<dynamic>? ?? [];
     final bookingId = booking['id'] ?? 0;
+    final isExpired = _isBookingExpired(bookingDate, slots);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isExpired ? Colors.grey[50] : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: isExpired
+            ? Border.all(color: Colors.grey[300]!, width: 1)
+            : null,
+        boxShadow: isExpired
+            ? []
+            : [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Stack(
           children: [
-            // Encabezado con ID y fecha
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Reserva #$bookingId',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF8B5A3C),
-                  ),
+                // Encabezado con ID y fecha
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Reserva #$bookingId',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: isExpired
+                            ? Colors.grey[600]
+                            : const Color(0xFF8B5A3C),
+                        decoration: isExpired ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isExpired
+                            ? Colors.red.shade100
+                            : Colors.blue.shade100,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        _formatBookingDate(bookingDate),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isExpired
+                              ? Colors.red.shade700
+                              : Colors.blue.shade700,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                const SizedBox(height: 12),
+
+                // Estado de la reserva
+                Row(
+                  children: [
+                    Icon(
+                      isExpired ? Icons.check_circle : Icons.schedule,
+                      size: 16,
+                      color: isExpired ? Colors.red[600] : Colors.green[600],
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isExpired ? 'Vencida' : 'Activa',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isExpired ? Colors.red[700] : Colors.green[700],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // Información del cubículo
+                Row(
+                  children: [
+                    Icon(
+                      Icons.meeting_room,
+                      size: 20,
+                      color: isExpired
+                          ? Colors.grey[500]
+                          : const Color(0xFF8B5A3C),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Cubículo #$cubicleNumber • $headquarterName',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: isExpired
+                              ? Colors.grey[600]
+                              : Colors.black87,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // Horarios
+                Row(
+                  children: [
+                    Icon(
+                      Icons.schedule,
+                      size: 20,
+                      color: isExpired
+                          ? Colors.grey[500]
+                          : const Color(0xFF8B5A3C),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _formatSlots(slots),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: isExpired
+                              ? Colors.grey[500]
+                              : const Color(0xFF666666),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            // Overlay de vencida
+            if (isExpired)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.blue.shade100,
-                    borderRadius: BorderRadius.circular(4),
+                    color: Colors.red[600],
+                    borderRadius: const BorderRadius.only(
+                      topRight: Radius.circular(12),
+                      bottomLeft: Radius.circular(12),
+                    ),
                   ),
-                  child: Text(
-                    _formatBookingDate(bookingDate),
+                  child: const Text(
+                    'VENCIDA',
                     style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.blue.shade700,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Información del cubículo
-            Row(
-              children: [
-                const Icon(
-                  Icons.meeting_room,
-                  size: 20,
-                  color: Color(0xFF8B5A3C),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Cubículo #$cubicleNumber • $headquarterName',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Horarios
-            Row(
-              children: [
-                const Icon(
-                  Icons.schedule,
-                  size: 20,
-                  color: Color(0xFF8B5A3C),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _formatSlots(slots),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Color(0xFF666666),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
           ],
         ),
       ),

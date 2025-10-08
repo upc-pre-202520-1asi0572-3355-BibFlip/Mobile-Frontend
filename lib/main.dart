@@ -8,8 +8,15 @@ import 'package:bibflip_mobile_app/features/presentation/auth/bloc/auth_bloc.dar
 import 'package:bibflip_mobile_app/features/presentation/auth/bloc/auth_event.dart';
 import 'package:bibflip_mobile_app/core/routes/router.dart';
 import 'package:bibflip_mobile_app/features/services/secure_storage.dart';
+import 'package:bibflip_mobile_app/features/services/booking_notifications_service.dart'; // ✅ Import del servicio
 
-void main() {
+Future<void> main() async {
+  // Asegura la inicialización de los bindings antes de usar servicios asíncronos
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Inicializar el servicio de notificaciones
+  await BookingNotificationService().initializeNotifications();
+
   runApp(const MyApp());
 }
 
@@ -39,7 +46,6 @@ class MyApp extends StatelessWidget {
     )..add(AuthCheckRequested());
     
     final appRouter = AppRouter(authBloc: authBloc);
-
 
     return MultiBlocProvider(
       providers: [
