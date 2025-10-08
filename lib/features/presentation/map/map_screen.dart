@@ -215,19 +215,41 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _openInMaps(double latitude, double longitude, String label) async {
     try {
-      final Uri googleMapsUrl = Uri.parse(
-        'https://www.google.com/maps/search/?api=1&query=$latitude,$longitude',
-      );
+      // Intentar primero con Google Maps (URL scheme)
+      final String googleMapsUrl = 'https://www.google.com/maps/search/?api=1&query=$latitude,$longitude';
+      
+      if (await canLaunchUrl(Uri.parse(googleMapsUrl))) {
+        await launchUrl(
+          Uri.parse(googleMapsUrl),
+          mode: LaunchMode.externalApplication,
+        );
+        return;
+      }
 
-      if (await canLaunchUrl(googleMapsUrl)) {
-        await launchUrl(googleMapsUrl, mode: LaunchMode.externalApplication);
-      } else {
-        final Uri geoUrl = Uri.parse('geo:$latitude,$longitude?q=$label');
-        if (await canLaunchUrl(geoUrl)) {
-          await launchUrl(geoUrl);
-        } else {
-          throw Exception('No se pudo abrir ninguna aplicación de mapas');
-        }
+      // Intentar con el esquema geo
+      final Uri geoUrl = Uri(
+        scheme: 'geo',
+        path: '$latitude,$longitude',
+        queryParameters: {'q': label},
+      );
+      
+      if (await canLaunchUrl(geoUrl)) {
+        await launchUrl(geoUrl);
+        return;
+      }
+
+      // Si nada funciona, mostrar error
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No se encontró aplicación de mapas instalada.\n'
+              'Por favor, instala Google Maps o una aplicación de mapas compatible.'
+            ),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 4),
+          ),
+        );
       }
     } catch (e) {
       if (context.mounted) {

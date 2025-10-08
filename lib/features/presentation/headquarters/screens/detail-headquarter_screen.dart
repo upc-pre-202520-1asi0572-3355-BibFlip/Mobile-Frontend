@@ -352,7 +352,7 @@ class _DetailHeadquarterScreenState extends State<DetailHeadquarterScreen> {
                   child: _buildDropdown(
                     'Zona:',
                     _selectedZone,
-                    ['Select', 'Terraza', 'Interior', 'VIP'],
+                    ['Select', 'pabellón principal', 'pabellón B', 'pabellón C'],
                     (value) {
                       setState(() {
                         _selectedZone = value!;
