@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:bibflip_mobile_app/core/constants/api_client.dart';
 import 'package:bibflip_mobile_app/features/services/booking_storage.dart';
 import 'package:bibflip_mobile_app/features/services/secure_storage.dart';
+import 'package:bibflip_mobile_app/features/services/booking_notifications_service.dart';
 import 'package:bibflip_mobile_app/features/data/repositories/booking_repository.dart';
 import 'package:bibflip_mobile_app/features/data/repositories/auth_repository.dart';
 
@@ -117,6 +118,24 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         _bookings = filteredBookings;
         _isLoading = false;
       });
+
+      // Programar notificaciones para reservas activas
+      final notificationService = BookingNotificationService();
+      for (var booking in filteredBookings) {
+        final slots = booking['bookingSlots'] as List<dynamic>? ?? [];
+        if (slots.isNotEmpty) {
+          final startTime = slots.first['startTime'] as String?;
+          if (startTime != null) {
+            await notificationService.scheduleBookingReminders(
+              bookingId: booking['id'],
+              cubicleNumber: booking['cubicleNumber'].toString(),
+              headquarterName: 'Cubículo #${booking['cubicleNumber']}',
+              bookingDate: booking['bookingDate'],
+              startTime: startTime,
+            );
+          }
+        }
+      }
     } catch (e) {
       if (!mounted) return;
 

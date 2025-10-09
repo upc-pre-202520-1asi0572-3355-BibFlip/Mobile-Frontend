@@ -61,7 +61,7 @@ class BookingNotificationService {
           await _scheduleNotification(
             id: bookingId * 10 + i, // ID único para cada recordatorio
             title: 'Recordatorio de Reserva',
-            body: 'Tu reserva en Cubículo #$cubicleNumber ($headquarterName) comienza en $minutesBefore minutos',
+            body: 'Tu reserva en $headquarterName comienza en $minutesBefore minutos',
             scheduledTime: notificationTime,
             bookingId: bookingId,
           );
@@ -92,18 +92,17 @@ class BookingNotificationService {
             channelDescription: 'Notificaciones para recordar reservas próximas',
             importance: Importance.high,
             priority: Priority.high,
-            sound: RawResourceAndroidNotificationSound('notification_sound'),
             enableVibration: true,
             playSound: true,
+            // Usar sonido por defecto en lugar de personalizado
           ),
           iOS: DarwinNotificationDetails(
-            sound: 'notification_sound.aiff',
             presentAlert: true,
             presentBadge: true,
             presentSound: true,
           ),
         ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.dateAndTime,
       );
