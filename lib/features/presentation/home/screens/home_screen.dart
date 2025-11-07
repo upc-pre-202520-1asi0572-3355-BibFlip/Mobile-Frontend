@@ -181,10 +181,23 @@ class _HomeContentState extends State<_HomeContent> {
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        _bookingsError = e.toString();
-        _isLoadingBookings = false;
-      });
+      // Verificar si el error es porque no hay reservas
+      final errorMessage = e.toString();
+      if (errorMessage.contains('404') ||
+          errorMessage.contains('No bookings found')) {
+        // Si no hay reservas, simplemente mostrar lista vacía sin error
+        setState(() {
+          _activeBookings = [];
+          _isLoadingBookings = false;
+          _bookingsError = null; // NO mostrar error
+        });
+      } else {
+        // Para otros errores sí mostrarlos
+        setState(() {
+          _bookingsError = e.toString();
+          _isLoadingBookings = false;
+        });
+      }
     }
   }
 
